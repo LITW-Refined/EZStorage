@@ -26,10 +26,16 @@ public class EZStorageMEAdapter extends InventoryAdaptor {
     @Override
     public Iterator<ItemSlot> iterator() {
         // Snapshot under lock; hasNext()/next() run unsynchronized across separate calls.
-        List<ItemStack> inventory = teInvProxy.getInventory().inventory;
+        EZInventory inventory = teInvProxy.getInventory();
         List<ItemStack> snapshot;
-        synchronized (inventory) {
-            snapshot = new ArrayList<ItemStack>(inventory);
+
+        if (inventory != null) {
+            List<ItemStack> stackList = inventory.inventory;
+            synchronized (stackList) {
+                snapshot = new ArrayList<ItemStack>(stackList);
+            }
+        } else {
+            snapshot = new ArrayList<ItemStack>();
         }
 
         return new Iterator<ItemSlot>() {
