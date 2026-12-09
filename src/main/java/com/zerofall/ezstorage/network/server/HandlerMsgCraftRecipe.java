@@ -6,6 +6,7 @@ import net.minecraft.inventory.Container;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTTagList;
 
 import com.zerofall.ezstorage.container.ContainerStorageCoreCrafting;
@@ -30,10 +31,11 @@ public class HandlerMsgCraftRecipe implements IMessageHandler<MsgCraftRecipe, IM
         }
 
         ItemStack[][] recipe = parseRecipe(message.recipe);
+        IRecipe[] cachedRecipe = new IRecipe[1];
         boolean hasChanges = false;
 
         for (int crafted = 0; crafted < message.count; crafted++) {
-            if (!craftOne(recipe, container.inventory, player)) {
+            if (!craftOne(recipe, container.inventory, player, cachedRecipe)) {
                 break;
             }
             hasChanges = true;
@@ -60,7 +62,8 @@ public class HandlerMsgCraftRecipe implements IMessageHandler<MsgCraftRecipe, IM
         return recipe;
     }
 
-    private static boolean craftOne(ItemStack[][] recipe, EZInventory inventory, EntityPlayerMP player) {
+    private static boolean craftOne(ItemStack[][] recipe, EZInventory inventory, EntityPlayerMP player,
+        IRecipe[] cachedRecipeRef) {
         ItemStack[] extracted = new ItemStack[9];
         boolean[] fromPlayerInv = new boolean[9];
 
@@ -109,8 +112,14 @@ public class HandlerMsgCraftRecipe implements IMessageHandler<MsgCraftRecipe, IM
             }
         }
 
-        ItemStack result = CraftingManager.getInstance()
-            .findMatchingRecipe(tempGrid, player.worldObj);
+        IRecipe cachedRecipe = cachedRecipeRef[0];
+        if (cachedRecipe == null || !cachedRecipe.matches(tempGrid, player.worldObj)) {
+            cachedRecipe = ContainerStorageCoreCrafting.findMatchingIRecipe(tempGrid, player.worldObj);
+            cachedRecipeRef[0] = cachedRecipe;
+        }
+        ItemStack result = cachedRecipe != null ? cachedRecipe.getCraftingResult(tempGrid)
+            : CraftingManager.getInstance()
+                .findMatchingRecipe(tempGrid, player.worldObj);
         if (result == null) {
             returnExtracted(inventory, player, extracted, fromPlayerInv);
             return false;
