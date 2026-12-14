@@ -3,6 +3,10 @@ package com.zerofall.ezstorage.util;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.inventory.InventoryCrafting;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.world.World;
 
 import org.lwjgl.input.Keyboard;
@@ -31,5 +35,31 @@ public class EZStorageUtils {
     @SideOnly(Side.CLIENT)
     public static boolean isCtrlDown() {
         return Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL);
+    }
+
+    public static IRecipe findMatchingIRecipe(InventoryCrafting craftMatrix, World world) {
+        List<IRecipe> recipes = CraftingManager.getInstance()
+            .getRecipeList();
+        for (IRecipe recipe : recipes) {
+            if (recipe.matches(craftMatrix, world)) {
+                return recipe;
+            }
+        }
+        return null;
+    }
+
+    public static ItemStack getRecipeCached(InventoryCrafting craftMatrix, World world, IRecipe[] recipeCache) {
+        IRecipe cachedRecipe = recipeCache[0];
+
+        if (cachedRecipe == null || !cachedRecipe.matches(craftMatrix, world)) {
+            recipeCache[0] = cachedRecipe = findMatchingIRecipe(craftMatrix, world);
+        }
+
+        if (cachedRecipe != null) {
+            return cachedRecipe.getCraftingResult(craftMatrix);
+        }
+
+        return CraftingManager.getInstance()
+            .findMatchingRecipe(craftMatrix, world);
     }
 }

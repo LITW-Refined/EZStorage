@@ -14,18 +14,21 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.inventory.SlotCrafting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraftforge.oredict.OreDictionary;
 
 import com.zerofall.ezstorage.util.EZInventory;
 import com.zerofall.ezstorage.util.EZInventoryManager;
+import com.zerofall.ezstorage.util.EZStorageUtils;
 
 public class ContainerStorageCoreCrafting extends ContainerStorageCore {
 
     public InventoryCrafting craftMatrix = new InventoryCrafting(this, 3, 3);
     public IInventory craftResult = new InventoryCraftResult();
     private World worldObj;
+    private boolean suppressMatrixUpdates = false;
 
     public ContainerStorageCoreCrafting(EntityPlayer player, World world, EZInventory inventory) {
         this(player, world);
@@ -62,6 +65,9 @@ public class ContainerStorageCoreCrafting extends ContainerStorageCore {
     }
 
     public void onCraftMatrixChanged(IInventory inventoryIn) {
+        if (this.suppressMatrixUpdates) {
+            return;
+        }
         this.craftResult.setInventorySlotContents(
             0,
             CraftingManager.getInstance()
@@ -84,35 +90,46 @@ public class ContainerStorageCoreCrafting extends ContainerStorageCore {
                 ItemStack resultStack = null;
                 ItemStack original = slotStack.copy();
                 int crafted = 0;
+                IRecipe[] recipeCache = new IRecipe[1];
 
-                while (true) {
-                    if (!slotObject.getHasStack() || !slotObject.getStack()
-                        .isItemEqual(slotStack)) {
-                        break;
-                    }
-
-                    slotStack = slotObject.getStack();
-                    if (crafted + slotStack.stackSize > slotStack.getMaxStackSize()) {
-                        break;
-                    }
-
-                    resultStack = slotStack.copy();
-                    boolean merged = this
-                        .mergeItemStack(slotStack, this.rowCount() * 9, this.rowCount() * 9 + 36, true);
-                    if (!merged) {
-                        return null;
-                    }
-
-                    // It merged! grab another
-                    crafted += resultStack.stackSize;
-                    slotObject.onSlotChange(slotStack, resultStack);
-                    slotObject.onPickupFromSlot(playerIn, slotStack);
-
-                    if (slotObject.getStack() == null || !original.isItemEqual(slotObject.getStack())) {
-                        if (tryToPopulateCraftingGrid(recipe, playerIn, false)) {
-                            hasChanges = true;
+                this.suppressMatrixUpdates = true;
+                try {
+                    while (true) {
+                        if (!slotObject.getHasStack() || !slotObject.getStack()
+                            .isItemEqual(slotStack)) {
+                            break;
                         }
+
+                        slotStack = slotObject.getStack();
+                        if (crafted + slotStack.stackSize > slotStack.getMaxStackSize()) {
+                            break;
+                        }
+
+                        resultStack = slotStack.copy();
+                        boolean merged = this
+                            .mergeItemStack(slotStack, this.rowCount() * 9, this.rowCount() * 9 + 36, true);
+                        if (!merged) {
+                            return null;
+                        }
+
+                        // It merged! grab another
+                        crafted += resultStack.stackSize;
+                        slotObject.onSlotChange(slotStack, resultStack);
+                        slotObject.onPickupFromSlot(playerIn, slotStack);
+
+                        ItemStack nextResult = EZStorageUtils
+                            .getRecipeCached(this.craftMatrix, this.worldObj, recipeCache);
+                        if (nextResult == null || !original.isItemEqual(nextResult)) {
+                            if (tryToPopulateCraftingGrid(recipe, playerIn, false)) {
+                                hasChanges = true;
+                            }
+                            nextResult = EZStorageUtils.getRecipeCached(craftMatrix, worldObj, recipeCache);
+                        }
+                        this.craftResult.setInventorySlotContents(0, nextResult);
                     }
+                } finally {
+                    this.suppressMatrixUpdates = false;
+                    this.onCraftMatrixChanged(this.craftMatrix);
                 }
 
                 if (hasChanges) {

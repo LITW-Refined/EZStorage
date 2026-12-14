@@ -5,7 +5,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.crafting.CraftingManager;
+import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTTagList;
 
 import com.zerofall.ezstorage.container.ContainerStorageCoreCrafting;
@@ -13,6 +13,7 @@ import com.zerofall.ezstorage.integration.IntegrationUtils;
 import com.zerofall.ezstorage.network.client.MsgCraftRecipe;
 import com.zerofall.ezstorage.util.EZInventory;
 import com.zerofall.ezstorage.util.EZInventoryManager;
+import com.zerofall.ezstorage.util.EZStorageUtils;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -30,10 +31,11 @@ public class HandlerMsgCraftRecipe implements IMessageHandler<MsgCraftRecipe, IM
         }
 
         ItemStack[][] recipe = parseRecipe(message.recipe);
+        IRecipe[] recipeCache = new IRecipe[1];
         boolean hasChanges = false;
 
         for (int crafted = 0; crafted < message.count; crafted++) {
-            if (!craftOne(recipe, container.inventory, player)) {
+            if (!craftOne(recipe, container.inventory, player, recipeCache)) {
                 break;
             }
             hasChanges = true;
@@ -60,7 +62,8 @@ public class HandlerMsgCraftRecipe implements IMessageHandler<MsgCraftRecipe, IM
         return recipe;
     }
 
-    private static boolean craftOne(ItemStack[][] recipe, EZInventory inventory, EntityPlayerMP player) {
+    private static boolean craftOne(ItemStack[][] recipe, EZInventory inventory, EntityPlayerMP player,
+        IRecipe[] recipeCache) {
         ItemStack[] extracted = new ItemStack[9];
         boolean[] fromPlayerInv = new boolean[9];
 
@@ -109,8 +112,7 @@ public class HandlerMsgCraftRecipe implements IMessageHandler<MsgCraftRecipe, IM
             }
         }
 
-        ItemStack result = CraftingManager.getInstance()
-            .findMatchingRecipe(tempGrid, player.worldObj);
+        ItemStack result = EZStorageUtils.getRecipeCached(tempGrid, player.worldObj, recipeCache);
         if (result == null) {
             returnExtracted(inventory, player, extracted, fromPlayerInv);
             return false;
