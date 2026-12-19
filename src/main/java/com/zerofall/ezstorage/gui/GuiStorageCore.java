@@ -45,13 +45,14 @@ import com.zerofall.ezstorage.util.ItemStackNameComparator;
 
 import codechicken.nei.NEIClientConfig;
 import codechicken.nei.SearchField;
+import codechicken.nei.api.IItemsOutsideSlots;
 import codechicken.nei.api.ItemFilter;
+import cpw.mods.fml.common.Optional.Interface;
 import cpw.mods.fml.common.Optional.Method;
 import cpw.mods.fml.common.registry.GameData;
 
-// maybe let the AI comment this code
-// if not good luck
-public class GuiStorageCore extends GuiContainer {
+@Interface(modid = "NotEnoughItems", iface = "codechicken.nei.api.IItemsOutsideSlots")
+public class GuiStorageCore extends GuiContainer implements IItemsOutsideSlots {
 
     protected static final ResourceLocation resCreativeInventoryTabs = new ResourceLocation(
         "textures/gui/container/creative_inventory/tabs.png");
@@ -171,6 +172,12 @@ public class GuiStorageCore extends GuiContainer {
 
     public EZInventory getInventory() {
         return ((ContainerStorageCore) inventorySlots).inventory;
+    }
+
+    @Override
+    @Method(modid = "NotEnoughItems")
+    public List<ItemStack> getItemsOutsideSlots() {
+        return copyStorageStacks();
     }
 
     public List<ItemStack> copyStorageStacks() {
